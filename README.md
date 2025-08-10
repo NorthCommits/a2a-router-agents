@@ -62,6 +62,10 @@ Endpoints:
 - `GET /agents` → list of registered agents
 - `POST /ask` → `{ text: str, user_id?: str }` → returns `{ routed_to, result }`
 
+Optional fields for `/ask`:
+- `plan`: a sequence plan for the `PlanExecutor`. Example: `["wiki", ["summarizer", "math"]]` (runs wiki, then summarizer and math in parallel on the same input/context)
+- `trace`: `true` to return a simple trace array with timing per step
+
 Example requests (described):
 
 - Ask: "What is A2A?" → routes to wiki, internally summarizes the topic → response includes `routed_to: "wiki"` and a short summary
@@ -75,6 +79,21 @@ Run the script with a single argument and it prints a JSON result for the text:
 ```powershell
 python -m a2a_demo.app "what is A2A?"
 ```
+
+### UI (Streamlit)
+
+```powershell
+python -m venv .venv
+# Windows: .\.venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run ui/streamlit_app.py
+```
+
+- Defaults to API at `http://127.0.0.1:8000`
+- In the sidebar, switch Router Mode (rules/llm), enable trace, and build multi-stage plans.
+- Tabs: Ask & Plan, Agents Explorer, Response & Trace.
+- Shows ExplainMath steps, timeline of trace, and pretty JSON.
 
 ### Architecture
 

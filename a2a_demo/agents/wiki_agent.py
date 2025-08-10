@@ -115,4 +115,18 @@ class WikiAgent:
             "summary": summary,
         }
 
+    def get_card(self) -> Dict[str, Any]:  # pragma: no cover - trivial data
+        return {
+            "name": self.name,
+            "version": "1.0.1",
+            "description": self.description,
+            "inputs": ["text:question or topic"],
+            "outputs": ["summary:string", "topic:string", "ok:bool"],
+            "capability_tags": ["wiki", "summarization", "a2a"],
+            "examples": [
+                "what is A2A?",
+                "define python",
+            ],
+        }
+
 

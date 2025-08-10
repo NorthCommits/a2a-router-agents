@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import logging
+import os
 import re
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from a2a_demo.core import Agent, Directory, Message
 
@@ -66,6 +68,20 @@ class MathAgent:
     name = "math"
     description = "Safe arithmetic (+, -, *, /, **, %); rejects non-numeric input."
 
+    def get_card(self) -> Dict[str, Any]:  # pragma: no cover - trivial data
+        return {
+            "name": self.name,
+            "version": "1.0.0",
+            "description": self.description,
+            "inputs": ["text (expression or sentence containing math)"],
+            "outputs": ["result:number", "expression:string", "ok:bool"],
+            "capability_tags": ["math", "safe-eval"],
+            "examples": [
+                "calculate 12 * 7 / 3",
+                "add 2 and 5",
+            ],
+        }
+
     @staticmethod
     def _extract_expression(text: str) -> str:
         # Pull out the largest arithmetic-like span
@@ -73,8 +89,43 @@ class MathAgent:
         best = max(candidates, key=len) if candidates else text
         return best.strip()
 
+    async def _maybe_parse_with_llm(self, text: str) -> Optional[str]:
+        """Use LLM to convert a word problem into a pure arithmetic expression.
+
+        Controlled by MATH_PARSE_USE_LLM=1. Returns None on failure.
+        """
+        use_llm = os.getenv("MATH_PARSE_USE_LLM", "0").strip().lower() in {"1", "true", "yes"}
+        if not use_llm or not os.getenv("OPENAI_API_KEY"):
+            return None
+        try:
+            from openai import OpenAI
+
+            system_prompt = (
+                "Extract ONLY a valid arithmetic expression using + - * / ** % and parentheses, "
+                "based on the user's question. No words. No explanation."
+            )
+            client = OpenAI()
+            resp = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    temperature=0,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": text},
+                    ],
+                ),
+            )
+            expr = (resp.choices[0].message.content or "").strip()
+            # Basic sanity check: contains only allowed tokens
+            if re.fullmatch(r"[0-9\s\+\-\*\/\%\(\)\.\*]+", expr):
+                return expr
+            return None
+        except Exception:  # noqa: BLE001
+            return None
+
     async def handle(self, msg: Message, directory: Directory) -> Dict[str, Any]:
-        expression = self._extract_expression(msg.text)
+        expression = await self._maybe_parse_with_llm(msg.text) or self._extract_expression(msg.text)
         try:
             tree = ast.parse(expression, mode="eval")
             evaluator = SafeEvaluator()
