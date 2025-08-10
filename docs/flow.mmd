@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant C as Client
+  participant API as FastAPI
+  participant R as Router
+  participant D as Directory
+  participant A as Agent
+  participant S as Summarizer (if Wiki)
+  participant O as OpenAI (optional)
+
+  C->>API: POST /ask {text, user_id}
+  API->>R: choose(msg)
+  alt ROUTER_MODE=llm and key present
+    R->>O: llm_choose(text, candidates)
+    O-->>R: agent name
+  else rules or fallback
+    R-->>R: choose_rules(text)
+  end
+  R-->>API: chosen agent name
+  API->>D: get(name)
+  D-->>API: agent instance
+  API->>A: handle(msg, directory)
+  opt WikiAgent
+    A->>S: handle(blurb, directory)
+    S-->>A: summary
+  end
+  A-->>API: result
+  API-->>C: {routed_to, result}
+

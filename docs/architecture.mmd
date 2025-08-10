@@ -1,0 +1,22 @@
+graph TD
+  client["Client"]
+  api["FastAPI Front Desk\n(a2a_demo.app:api)"]
+  router["Router\n(rules | llm)"]
+  openai["OpenAI LLM\n(gpt-4o-mini)\noptional"]
+  dir["Directory\n(Service registry)"]
+  math["MathAgent"]
+  sum["SummarizerAgent"]
+  wiki["WikiAgent"]
+  med["MedicalQAAgent"]
+
+  client --> api
+  api --> router
+  router -->|choose()| dir
+  dir -->|get(chosen)| api
+  api -->|handle()| math
+  api -->|handle()| sum
+  api -->|handle()| wiki
+  api -->|handle()| med
+  router -.->|llm_choose()| openai
+  wiki -->|A2A delegate| sum
+
